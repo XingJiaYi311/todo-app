@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>云端待办 - 多设备同步</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg: #f8fafc;
+            --sidebar-bg: #1e293b;
+            --sidebar-text: #e2e8f0;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-light: #64748b;
+            --border: #e2e8f0;
+            --success: #22c55e;
+            --danger: #ef4444;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* Auth Container */
+        .auth-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .auth-box {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .auth-box h1 {
+            text-align: center;
+            margin-bottom: 8px;
+            color: var(--primary);
+        }
+
+        .auth-box p {
+            text-align: center;
+            color: var(--text-light);
+            margin-bottom: 30px;
+        }
+
+        .auth-form input {
+            width: 100%;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.2s;
+        }
+
+        .auth-form input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .auth-form button {
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .auth-form button:hover {
+            background: var(--primary-hover);
+        }
+
+        .auth-toggle {
+            text-align: center;
+            margin-top: 20px;
+            color: var(--text-light);
+        }
+
+        .auth-toggle a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .auth-error {
+            background: #fef2f2;
+            color: var(--danger);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            display: none;
+        }
+
+        /* Main App */
+        .app-container {
+            display: none;
+            min-height: 100vh;
+        }
+
+        .app-container.active {
+            display: flex;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 260px;
+            background: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding: 0 8px;
+        }
+
+        .sidebar-header h2 {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .logout-btn {
+            background: transparent;
+            border: 1px solid var(--sidebar-text);
+            color: var(--sidebar-text);
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .logout-btn:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .date-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .date-item {
+            padding: 14px 16px;
+            margin-bottom: 8px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .date-item:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .date-item.active {
+            background: var(--primary);
+        }
+
+        .date-item .date-main {
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .date-item .date-sub {
+            font-size: 13px;
+            opacity: 0.7;
+        }
+
+        .date-item.today .date-sub {
+            color: #a5f3fc;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            padding: 32px 40px;
+            overflow-y: auto;
+        }
+
+        .main-header {
+            margin-bottom: 32px;
+        }
+
+        .main-header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        .main-header p {
+            color: var(--text-light);
+        }
+
+        /* Task Input */
+        .task-input-container {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .task-input-container input {
+            flex: 1;
+            padding: 16px 20px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            font-size: 16px;
+            transition: border-color 0.2s;
+        }
+
+        .task-input-container input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .add-btn {
+            padding: 16px 28px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .add-btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .add-btn:disabled {
+            background: var(--text-light);
+            cursor: not-allowed;
+        }
+
+        /* Task List */
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 18px 20px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            transition: all 0.2s;
+        }
+
+        .task-item:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        .task-checkbox {
+            width: 22px;
+            height: 22px;
+            border: 2px solid var(--border);
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .task-checkbox:hover {
+            border-color: var(--primary);
+        }
+
+        .task-checkbox.checked {
+            background: var(--success);
+            border-color: var(--success);
+        }
+
+        .task-checkbox.checked::after {
+            content: '✓';
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .task-text {
+            flex: 1;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+
+        .task-text.completed {
+            color: #9ca3af;
+            text-decoration: line-through;
+        }
+
+        .delete-btn {
+            padding: 8px 12px;
+            background: transparent;
+            border: none;
+            color: var(--text-light);
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 18px;
+            transition: all 0.2s;
+            opacity: 0;
+        }
+
+        .task-item:hover .delete-btn {
+            opacity: 1;
+        }
+
+        .delete-btn:hover {
+            background: #fef2f2;
+            color: var(--danger);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-light);
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        /* Loading */
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .app-container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                padding: 16px;
+                max-height: 200px;
+                overflow-y: auto;
+            }
+
+            .sidebar-header {
+                margin-bottom: 16px;
+            }
+
+            .date-list {
+                display: flex;
+                gap: 8px;
+                overflow-x: auto;
+                padding-bottom: 8px;
+            }
+
+            .date-item {
+                min-width: 120px;
+                margin-bottom: 0;
+            }
+
+            .main-content {
+                padding: 20px;
+            }
+
+            .task-input-container {
+                flex-direction: column;
+            }
+
+            .add-btn {
+                justify-content: center;
+            }
+
+            .delete-btn {
+                opacity: 1;
+            }
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            padding: 14px 24px;
+            background: var(--sidebar-bg);
+            color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s;
+            z-index: 1000;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <!-- Auth Container -->
+    <div class="auth-container" id="authContainer">
+        <div class="auth-box">
+            <h1>☁️ 云端待办</h1>
+            <p id="authTitle">登录你的账号</p>
+            
+            <div class="auth-error" id="authError"></div>
+            
+            <form class="auth-form" id="authForm">
+                <input type="email" id="email" placeholder="邮箱地址" required autocomplete="email">
+                <input type="password" id="password" placeholder="密码" required autocomplete="current-password">
+                <button type="submit" id="authBtn">登录</button>
+            </form>
+            
+            <div class="auth-toggle">
+                <span id="toggleText">还没有账号？</span>
+                <a id="toggleLink" onclick="toggleAuthMode()">注册</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div class="app-container" id="appContainer">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>📅 日期</h2>
+                <button class="logout-btn" onclick="logout()">退出</button>
+            </div>
+            <div class="date-list" id="dateList">
+                <!-- Dates will be rendered here -->
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="main-header">
+                <h1 id="currentDateTitle">今天</h1>
+                <p id="taskCountText">0 个任务</p>
+            </div>
+
+            <div class="task-input-container">
+                <input type="text" id="taskInput" placeholder="添加新任务..." maxlength="200">
+                <button class="add-btn" id="addBtn" onclick="addTask()">
+                    <span>+</span> 添加
+                </button>
+            </div>
+
+            <div class="task-list" id="taskList">
+                <div class="loading">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <script>
+        // ============================================
+        // 🔧 Firebase 配置
+        // ============================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyDnKRiCvSVcsj6BWq060KOnz7Bon-aeKEs",
+            authDomain: "todo-app-148b2.firebaseapp.com",
+            projectId: "todo-app-148b2",
+            storageBucket: "todo-app-148b2.firebasestorage.app",
+            messagingSenderId: "464737146715",
+            appId: "1:464737146715:web:b8f1eb9b5173c6b0e02c7e",
+            measurementId: "G-S6J1QXBWRQ"
+        };
+
+        // ============================================
+        // 初始化 Firebase
+        // ============================================
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // ============================================
+        // 状态管理
+        // ============================================
+        let isLoginMode = true;
+        let currentUser = null;
+        let selectedDate = new Date().toISOString().split('T')[0];
+        let tasks = [];
+        let unsubscribeTasks = null;
+
+        // ============================================
+        // DOM 元素
+        // ============================================
+        const authContainer = document.getElementById('authContainer');
+        const appContainer = document.getElementById('appContainer');
+        const authForm = document.getElementById('authForm');
+        const authTitle = document.getElementById('authTitle');
+        const authBtn = document.getElementById('authBtn');
+        const toggleText = document.getElementById('toggleText');
+        const toggleLink = document.getElementById('toggleLink');
+        const authError = document.getElementById('authError');
+        const emailInput = document.getElementById('email');
+        const passwordInput = document.getElementById('password');
+        const taskInput = document.getElementById('taskInput');
+        const addBtn = document.getElementById('addBtn');
+        const taskList = document.getElementById('taskList');
+        const dateList = document.getElementById('dateList');
+        const currentDateTitle = document.getElementById('currentDateTitle');
+        const taskCountText = document.getElementById('taskCountText');
+        const toast = document.getElementById('toast');
+
+        // ============================================
+        // 认证功能
+        // ============================================
+        function toggleAuthMode() {
+            isLoginMode = !isLoginMode;
+            authTitle.textContent = isLoginMode ? '登录你的账号' : '创建新账号';
+            authBtn.textContent = isLoginMode ? '登录' : '注册';
+            toggleText.textContent = isLoginMode ? '还没有账号？' : '已有账号？';
+            toggleLink.textContent = isLoginMode ? '注册' : '登录';
+            authError.style.display = 'none';
+        }
+
+        authForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+
+            authError.style.display = 'none';
+            authBtn.disabled = true;
+            authBtn.textContent = '处理中...';
+
+            try {
+                if (isLoginMode) {
+                    await auth.signInWithEmailAndPassword(email, password);
+                } else {
+                    await auth.createUserWithEmailAndPassword(email, password);
+                }
+            } catch (error) {
+                authError.textContent = getAuthErrorMessage(error.code);
+                authError.style.display = 'block';
+                authBtn.disabled = false;
+                authBtn.textContent = isLoginMode ? '登录' : '注册';
+            }
+        });
+
+        function getAuthErrorMessage(code) {
+            const messages = {
+                'auth/invalid-email': '邮箱格式不正确',
+                'auth/user-disabled': '该账号已被禁用',
+                'auth/user-not-found': '账号不存在',
+                'auth/wrong-password': '密码错误',
+                'auth/email-already-in-use': '该邮箱已被注册',
+                'auth/weak-password': '密码太弱，请至少使用 6 位密码',
+                'auth/operation-not-allowed': '该操作未被允许',
+                'auth/network-request-failed': '网络连接失败，请检查网络'
+            };
+            return messages[code] || '操作失败，请稍后重试';
+        }
+
+        async function logout() {
+            try {
+                await auth.signOut();
+                showToast('已退出登录');
+            } catch (error) {
+                showToast('退出失败');
+            }
+        }
+
+        // ============================================
+        // 认证状态监听
+        // ============================================
+        auth.onAuthStateChanged((user) => {
+            currentUser = user;
+            if (user) {
+                authContainer.style.display = 'none';
+                appContainer.classList.add('active');
+                initApp();
+            } else {
+                authContainer.style.display = 'flex';
+                appContainer.classList.remove('active');
+                if (unsubscribeTasks) {
+                    unsubscribeTasks();
+                    unsubscribeTasks = null;
+                }
+            }
+        });
+
+        // ============================================
+        // 应用初始化
+        // ============================================
+        function initApp() {
+            renderDateList();
+            listenToTasks();
+            updateDateTitle();
+        }
+
+        // ============================================
+        // 日期列表
+        // ============================================
+        function renderDateList() {
+            const today = new Date();
+            const dates = [];
+
+            for (let i = 0; i < 7; i++) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                dates.push(date);
+            }
+
+            dateList.innerHTML = dates.map((date, index) => {
+                const dateStr = date.toISOString().split('T')[0];
+                const isToday = index === 0;
+                const isActive = dateStr === selectedDate;
+                const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+                const weekDay = weekDays[date.getDay()];
+                const month = date.getMonth() + 1;
+                const day = date.getDate();
+
+                return `
+                    <div class="date-item ${isToday ? 'today' : ''} ${isActive ? 'active' : ''}" 
+                         onclick="selectDate('${dateStr}')">
+                        <span class="date-main">${isToday ? '今天' : `${month}月${day}日`}</span>
+                        <span class="date-sub">${weekDay}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectDate(dateStr) {
+            selectedDate = dateStr;
+            renderDateList();
+            updateDateTitle();
+        }
+
+        function updateDateTitle() {
+            const date = new Date(selectedDate);
+            const today = new Date();
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+
+            if (selectedDate === today.toISOString().split('T')[0]) {
+                currentDateTitle.textContent = '今天';
+            } else if (selectedDate === yesterday.toISOString().split('T')[0]) {
+                currentDateTitle.textContent = '昨天';
+            } else {
+                currentDateTitle.textContent = `${date.getMonth() + 1}月${date.getDate()}日`;
+            }
+        }
+
+        // ============================================
+        // 任务管理
+        // ============================================
+        function listenToTasks() {
+            if (unsubscribeTasks) {
+                unsubscribeTasks();
+            }
+
+            unsubscribeTasks = db.collection('users')
+                .doc(currentUser.uid)
+                .collection('tasks')
+                .where('date', '==', selectedDate)
+                .onSnapshot((snapshot) => {
+                    tasks = snapshot.docs.map(doc => ({
+                        id: doc.id,
+                        ...doc.data()
+                    }));
+                    renderTasks();
+                }, (error) => {
+                    console.error('监听任务失败:', error);
+                    showToast('同步失败，请检查网络');
+                });
+        }
+
+        function renderTasks() {
+            if (tasks.length === 0) {
+                taskList.innerHTML = `
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                        </svg>
+                        <p>今天还没有任务</p>
+                        <p style="font-size: 14px; margin-top: 8px;">添加你的第一个任务吧！</p>
+                    </div>
+                `;
+            } else {
+                tasks.sort((a, b) => b.createdAt - a.createdAt);
+                taskList.innerHTML = tasks.map(task => `
+                    <div class="task-item">
+                        <div class="task-checkbox ${task.completed ? 'checked' : ''}" 
+                             onclick="toggleTask('${task.id}', ${task.completed})"></div>
+                        <span class="task-text ${task.completed ? 'completed' : ''}">${escapeHtml(task.text)}</span>
+                        <button class="delete-btn" onclick="deleteTask('${task.id}')">×</button>
+                    </div>
+                `).join('');
+            }
+
+            const completedCount = tasks.filter(t => t.completed).length;
+            taskCountText.textContent = `${completedCount}/${tasks.length} 已完成`;
+        }
+
+        async function addTask() {
+            const text = taskInput.value.trim();
+            if (!text) {
+                showToast('请输入任务内容');
+                return;
+            }
+
+            addBtn.disabled = true;
+            addBtn.innerHTML = '<span>⏳</span> 添加中...';
+
+            try {
+                await db.collection('users')
+                    .doc(currentUser.uid)
+                    .collection('tasks')
+                    .add({
+                        text: text,
+                        completed: false,
+                        date: selectedDate,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                taskInput.value = '';
+                showToast('任务已添加');
+            } catch (error) {
+                console.error('添加任务失败:', error);
+                showToast('添加失败，请重试');
+            } finally {
+                addBtn.disabled = false;
+                addBtn.innerHTML = '<span>+</span> 添加';
+            }
+        }
+
+        async function toggleTask(taskId, currentStatus) {
+            try {
+                await db.collection('users')
+                    .doc(currentUser.uid)
+                    .collection('tasks')
+                    .doc(taskId)
+                    .update({
+                        completed: !currentStatus
+                    });
+            } catch (error) {
+                console.error('更新任务失败:', error);
+                showToast('更新失败');
+            }
+        }
+
+        async function deleteTask(taskId) {
+            try {
+                await db.collection('users')
+                    .doc(currentUser.uid)
+                    .collection('tasks')
+                    .doc(taskId)
+                    .delete();
+                showToast('任务已删除');
+            } catch (error) {
+                console.error('删除任务失败:', error);
+                showToast('删除失败');
+            }
+        }
+
+        // ============================================
+        // 工具函数
+        // ============================================
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2500);
+        }
+
+        // ============================================
+        // 键盘快捷键
+        // ============================================
+        taskInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                addTask();
+            }
+        });
+
+        // ============================================
+        // Firestore 安全规则配置说明
+        // ============================================
+        // 在 Firebase Console -> Firestore Database -> Rules 中配置以下规则:
+        /*
+        rules_version = '2';
+        service cloud.firestore {
+          match /databases/{database}/documents {
+            match /users/{userId}/tasks/{taskId} {
+              allow read, write: if request.auth != null && request.auth.uid == userId;
+            }
+          }
+        }
+        */
+    </script>
+</body>
+</html>
