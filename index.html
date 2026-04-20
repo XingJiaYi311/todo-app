@@ -544,9 +544,17 @@
         // ============================================
         let isLoginMode = true;
         let currentUser = null;
-        let selectedDate = new Date().toISOString().split('T')[0];
+        let selectedDate = getLocalDateStr(new Date());
         let tasks = [];
         let unsubscribeTasks = null;
+
+        // 获取本地日期字符串（避免时区问题）
+        function getLocalDateStr(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
 
         // ============================================
         // DOM 元素
@@ -669,7 +677,7 @@
             }
 
             dateList.innerHTML = dates.map((date, index) => {
-                const dateStr = date.toISOString().split('T')[0];
+                const dateStr = getLocalDateStr(date);
                 const isToday = index === 0;
                 const isActive = dateStr === selectedDate;
                 const weekDays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -691,17 +699,25 @@
             selectedDate = dateStr;
             renderDateList();
             updateDateTitle();
+            listenToTasks();  // 切换日期时重新监听任务
+        }
+
+        // 解析本地日期字符串
+        function parseLocalDateStr(dateStr) {
+            const [year, month, day] = dateStr.split('-').map(Number);
+            return new Date(year, month - 1, day);
         }
 
         function updateDateTitle() {
-            const date = new Date(selectedDate);
-            const today = new Date();
-            const yesterday = new Date(today);
+            const date = parseLocalDateStr(selectedDate);
+            const todayStr = getLocalDateStr(new Date());
+            const yesterday = new Date();
             yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayStr = getLocalDateStr(yesterday);
 
-            if (selectedDate === today.toISOString().split('T')[0]) {
+            if (selectedDate === todayStr) {
                 currentDateTitle.textContent = '今天';
-            } else if (selectedDate === yesterday.toISOString().split('T')[0]) {
+            } else if (selectedDate === yesterdayStr) {
                 currentDateTitle.textContent = '昨天';
             } else {
                 currentDateTitle.textContent = `${date.getMonth() + 1}月${date.getDate()}日`;
@@ -776,7 +792,7 @@
                     .add({
                         text: text,
                         completed: false,
-                        date: selectedDate,
+                        date: getLocalDateStr(new Date()),  // 使用本地日期
                         createdAt: firebase.firestore.FieldValue.serverTimestamp()
                     });
                 taskInput.value = '';
